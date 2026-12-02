@@ -65,6 +65,8 @@ DataSource:
   mySQLColumnHasSession: hasSession
   # Column for storing a player's TOTP key (for two-factor authentication)
   mySQLtotpKey: totp
+  # Column for storing the bound OAuth account id. Empty until the player binds one.
+  mySQLColumnOauth: oauth
   # Column for storing the player's last IP
   mySQLColumnIp: ip
   # Column for storing players lastlogins
@@ -220,6 +222,7 @@ settings:
       - /captcha
       - /2fa
       - /totp
+      - /oauth
     # Max number of allowed registrations per IP
     # The value 0 means an unlimited number of registrations!
     maxRegPerIp: 3
@@ -682,6 +685,45 @@ Converter:
       user: ''
       # LoginSecurity MySQL: password for database user
       password: ''
+OAuth:
+  # OAuth 2.0 login.
+  # false: disabled.
+  # true: optional. Players may bind an account. Unbound accounts keep using a password.
+  # forced: new players register with OAuth. Existing accounts still log in with a password,
+  # then must bind OAuth. The next login uses OAuth instead of the password.
+  # A new OAuth registration uses the player's Minecraft name as the account name.
+  enabled: false
+  # Name shown to players, for example Discord, GitHub or a company account.
+  providerName: OAuth
+  # OAuth 2.0 client id from the identity provider.
+  clientId: ''
+  # OAuth 2.0 client secret. This stays on the server and is never sent to players.
+  clientSecret: ''
+  # Authorization endpoint. The player's browser is sent here.
+  authorizationUrl: ''
+  # Token endpoint. The server exchanges the authorization code here.
+  tokenUrl: ''
+  # UserInfo endpoint. The plugin reads the account id from this JSON response.
+  userInfoUrl: ''
+  # JSON field that uniquely identifies the OAuth account.
+  # OpenID Connect uses sub. Some providers use id or name. Dotted paths such as data.id are allowed.
+  # This value is what gets bound to the Minecraft account.
+  userIdField: sub
+  # Space-separated scopes. Include openid for an OpenID Connect provider.
+  scopes: openid
+  # Redirect URI registered at the provider.
+  # Its path is the local callback path, for example http://play.example.com:8765/callback.
+  # The host in this URL is what the player's browser opens. It does not have to be the bind address.
+  redirectUrl: http://127.0.0.1:8765/callback
+  # Local address the callback server binds to. Use 0.0.0.0 when players connect from other machines.
+  callbackHost: 0.0.0.0
+  # Local port of the callback server. Open this port in the firewall if players log in remotely.
+  callbackPort: 8765
+  # Send a PKCE S256 challenge with the authorization request.
+  # Leave this enabled unless the provider rejects code_challenge.
+  usePkce: true
+  # Seconds the player has to finish the browser login.
+  timeoutSeconds: 180
 
 ```
 

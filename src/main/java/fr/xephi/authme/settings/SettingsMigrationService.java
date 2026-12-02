@@ -14,6 +14,8 @@ import fr.xephi.authme.process.register.RegisterSecondaryArgument;
 import fr.xephi.authme.process.register.RegistrationType;
 import fr.xephi.authme.security.HashAlgorithm;
 import fr.xephi.authme.settings.properties.DatabaseSettings;
+import fr.xephi.authme.settings.properties.OauthMode;
+import fr.xephi.authme.settings.properties.OauthSettings;
 import fr.xephi.authme.settings.properties.PluginSettings;
 import fr.xephi.authme.settings.properties.RegistrationSettings;
 import fr.xephi.authme.settings.properties.SecuritySettings;
@@ -23,7 +25,10 @@ import javax.inject.Inject;
 import java.io.File;
 import java.io.FileWriter;
 import java.io.IOException;
+import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 
@@ -33,6 +38,7 @@ import static fr.xephi.authme.settings.properties.DatabaseSettings.MYSQL_POOL_SI
 import static fr.xephi.authme.settings.properties.RegistrationSettings.DELAY_JOIN_MESSAGE;
 import static fr.xephi.authme.settings.properties.RegistrationSettings.REMOVE_JOIN_MESSAGE;
 import static fr.xephi.authme.settings.properties.RegistrationSettings.REMOVE_LEAVE_MESSAGE;
+import static fr.xephi.authme.settings.properties.RestrictionSettings.ALLOW_COMMANDS;
 import static fr.xephi.authme.settings.properties.RestrictionSettings.ALLOWED_NICKNAME_CHARACTERS;
 import static fr.xephi.authme.settings.properties.RestrictionSettings.FORCE_SPAWN_LOCATION_AFTER_LOGIN;
 import static fr.xephi.authme.settings.properties.RestrictionSettings.FORCE_SPAWN_ON_WORLDS;
@@ -89,7 +95,44 @@ public class SettingsMigrationService extends PlainMigrationService {
             | mergeAndMovePermissionGroupSettings(reader, configurationData)
             | moveDeprecatedHashAlgorithmIntoLegacySection(reader, configurationData)
             | moveSaltColumnConfigWithOtherColumnConfigs(reader, configurationData)
+            | addOauthSettings(reader, configurationData)
             || hasDeprecatedProperties(reader);
+    }
+
+    /**
+     * Writes the OAuth section into existing config files and allows /oauth before login.
+     *
+     * @param reader the current config
+     * @param configurationData the configuration to update
+     * @return true when the file should be saved again
+     */
+    private static boolean addOauthSettings(PropertyReader reader, ConfigurationData configurationData) {
+        boolean changed = false;
+        if (reader.getObject(OauthSettings.ENABLED.getPath()) == null) {
+            configurationData.setValue(OauthSettings.ENABLED, OauthMode.DISABLED);
+            changed = true;
+        }
+        Object rawCommands = reader.getObject(ALLOW_COMMANDS.getPath());
+        if (rawCommands instanceof Collection<?>) {
+            Set<String> commands = new LinkedHashSet<>();
+            boolean hasOauth = false;
+            for (Object item : (Collection<?>) rawCommands) {
+                if (item == null) {
+                    continue;
+                }
+                String command = item.toString().toLowerCase(Locale.ROOT);
+                commands.add(command);
+                if ("/oauth".equals(command)) {
+                    hasOauth = true;
+                }
+            }
+            if (!hasOauth) {
+                commands.add("/oauth");
+                configurationData.setValue(ALLOW_COMMANDS, commands);
+                changed = true;
+            }
+        }
+        return changed;
     }
 
     private static boolean hasDeprecatedProperties(PropertyReader reader) {
